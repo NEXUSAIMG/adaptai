@@ -35,6 +35,11 @@ DIAS_SEM_SESSAO = 14
 DIAS_META_ESTAGNADA = 21
 
 
+def _utc(dt):
+    """MySQL devolve DATETIME sem fuso; as datas-limite abaixo sao UTC com fuso."""
+    return dt.replace(tzinfo=timezone.utc) if dt is not None and dt.tzinfo is None else dt
+
+
 @router.get("/dashboard")
 def dashboard(
     db: Session = Depends(get_db),
@@ -89,7 +94,7 @@ def dashboard(
     )
     for pid, nome in ativos:
         ult = ult_sessao.get(pid)
-        if ult is None or ult < limite_sessao:
+        if ult is None or _utc(ult) < limite_sessao:
             alertas.append({
                 "tipo": "SEM_SESSAO", "paciente_id": pid, "paciente_nome": nome,
                 "detalhe": "Sem sessão há mais de %d dias" % DIAS_SEM_SESSAO if ult else "Nenhuma sessão registrada",
@@ -132,7 +137,7 @@ def dashboard(
     meta_alertas = 0
     for oid, desc, pid, nome in metas:
         ult = ult_reg.get(oid)
-        if ult is None or ult < limite_meta:
+        if ult is None or _utc(ult) < limite_meta:
             alertas.append({
                 "tipo": "META_ESTAGNADA", "paciente_id": pid, "paciente_nome": nome,
                 "detalhe": "Meta sem registro há %d+ dias: %s" % (DIAS_META_ESTAGNADA, (desc or "")[:80]),
